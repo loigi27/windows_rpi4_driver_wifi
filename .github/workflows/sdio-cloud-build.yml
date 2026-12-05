@@ -1,0 +1,71 @@
+name: SDIO ARM64 experimental build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/sdio-cloud-build]
+    paths: [.github/workflows/sdio-cloud-build.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Fetch pinned upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: raspberrypi/windows-drivers
+          ref: 88ee238c9debecce810d208cac1e5f36add3d2a1
+          path: upstream
+          persist-credentials: false
+
+      - name: Locate MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Record available Windows driver tools
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path logs -Force | Out-Null
+          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          Get-ChildItem "$kits\Include" -Directory | Select-Object Name | Out-File logs/toolchain.txt
+          Get-ChildItem "$kits\Lib" -Filter sdport.lib -Recurse |
+            Select-Object FullName | Out-File logs/toolchain.txt -Append
+          if (-not (Get-ChildItem "$kits\Include" -Filter sdport.h -Recurse)) {
+            throw 'WDK SDPORT headers are not available on this runner.'
+          }
+
+      - name: Build only BCM2847 SDIO miniport
+        shell: pwsh
+        run: |
+          msbuild upstream/build/bcm2836/buildbcm2836.sln /t:bcm2836sdhc /p:Platform=ARM64 /p:Configuration=Debug /m /nologo /bl:logs/sdio.binlog /fl '/flp:logfile=logs/sdio.log;verbosity=normal'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $driver = 'upstream/build/bcm2836/ARM64/Debug/Output/bcm2836sdhc.sys'
+          if (-not (Test-Path $driver)) { throw 'Build returned success but expected SYS is missing.' }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $driver).Path)
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x00004550) { throw 'Invalid PE signature.' }
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0xaa64) { throw 'Driver is not ARM64.' }
+          Get-FileHash $driver -Algorithm SHA256 | Out-File logs/driver-sha256.txt
+          'Experimental SDIO controller only. Not a WLAN driver. Not validated on Pi4. Upstream disables signing and Inf2Cat; not an installation-ready package.' | Out-File logs/STATUS.txt
+
+      - name: Preserve build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdio-build-logs
+          path: logs/
+          retention-days: 7
+
+      - name: Preserve experimental build output
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdio-arm64-experimental-not-installable
+          path: |
+            upstream/build/bcm2836/ARM64/Debug/Output/bcm2836sdhc*
+            logs/STATUS.txt
+          if-no-files-found: error
+          retention-days: 7
