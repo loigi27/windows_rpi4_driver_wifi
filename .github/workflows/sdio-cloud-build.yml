@@ -4,16 +4,38 @@ on:
   workflow_dispatch:
   push:
     branches: [main, codex/sdio-cloud-build]
-    paths: [.github/workflows/sdio-cloud-build.yml]
+    paths: [.github/workflows/sdio-cloud-build.yml, "patches/**", "tests/**"]
 
 permissions:
   contents: read
 
 jobs:
+  clock-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: raspberrypi/windows-drivers
+          ref: 88ee238c9debecce810d208cac1e5f36add3d2a1
+          path: upstream
+          persist-credentials: false
+      - name: Apply clock fix and test actual routine
+        run: |
+          git -C upstream apply ../patches/0001-sdhci-clock-version.patch
+          python3 tests/test_clock.py upstream
+
   build:
+    needs: clock-tests
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
+      - name: Fetch project patches
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Fetch pinned upstream source
         uses: actions/checkout@v4
         with:
@@ -21,6 +43,12 @@ jobs:
           ref: 88ee238c9debecce810d208cac1e5f36add3d2a1
           path: upstream
           persist-credentials: false
+
+      - name: Apply reviewed controller patch
+        shell: pwsh
+        run: |
+          git -C upstream apply ../patches/0001-sdhci-clock-version.patch
+          if ($LASTEXITCODE -ne 0) { throw 'Controller patch failed.' }
 
       - name: Locate MSBuild
         uses: microsoft/setup-msbuild@v2

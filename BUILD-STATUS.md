@@ -31,3 +31,11 @@ A [execução 47515295419](https://github.com/loigi27/windows_rpi4_driver_wifi/a
   - `WppRecorder.sys`: imp_WppRecorderConfigure, WppAutoLogTrace, imp_WppRecorderReplay, WppAutoLogStart, WppAutoLogStop.
 
 O inventário não comprova que os exports correspondentes existam no Windows ARM64 do usuário, nem cobre funções resolvidas dinamicamente por MmGetSystemRoutineAddress. Essa comparação e a validação em hardware continuam pendentes. Os relatórios ficam no artefato `sdio-build-logs`: driver-imports.txt, driver-headers.txt, driver-signature.txt e driver-sha256.txt.
+
+## Correção do seletor de divisor SDHCI
+
+O patch `patches/0001-sdhci-clock-version.patch` corrige a comparação invertida em `SdhcCalcClockFrequency`: versões anteriores a 3.0 usam divisores em potências de dois; versões 3.0 e posteriores usam o divisor par de 10 bits no modo de clock dividido. A versão é o byte de especificação do registrador SDHCI, não a versão da placa Raspberry Pi.
+
+`tests/test_clock.py` compila a rotina C extraída do código real, com leitura de registrador simulada. O teste falha no código original e passa com o patch: cobre versões 1/2/3 e posteriores, 400 kHz, 50 MHz, bypass e uma varredura de frequências representáveis. Exemplo: versões antigas devem selecionar /8 para base de 250 MHz e pedido de 50 MHz; o código original selecionava /6. A compilação Windows passa a depender desse teste em Linux.
+
+Isso não altera o clock-base fixo de 250 MHz nem valida o hardware do Pi 4. A rotina para versão 3.0 (valor de registrador 2) já seguia o ramo correto antes da correção; não há evidência de que este defeito explique a ausência do Wi-Fi do usuário.

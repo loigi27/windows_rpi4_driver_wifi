@@ -1,0 +1,11 @@
+--- a/drivers/sd/bcm2836/bcm2836sdhc/bcm2836sdhc.c
++++ b/drivers/sd/bcm2836/bcm2836sdhc/bcm2836sdhc.c
+@@ -3185,7 +3185,7 @@
+     Divisor = BaseFrequency / TargetFrequency;
+     if (Divisor == 0) Divisor = 1;
+ 
+-    if (SpecVersion > SDHC_SPEC_VERSION_3) {
++    if (SpecVersion < SDHC_SPEC_VERSION_3) {
+         //
+         // Calculate the fastest available clock frequency which is <=
+         // tthe requested frequency.
