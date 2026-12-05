@@ -40,6 +40,19 @@ jobs:
         shell: powershell
         run: ./diagnostics/Read-SdioClock.ps1 -SelfTest
 
+      - name: Verify diagnostic saves missing-device error
+        shell: pwsh
+        run: |
+          & cmd.exe /c diagnostics\Ler-Clock-SDIO.bat
+          if ($LASTEXITCODE -ne 1) { throw 'Expected failure on runner without RPIQ.' }
+          $reports = @(Get-ChildItem diagnostics/Clock-SDIO-*.txt)
+          if ($reports.Count -ne 1) { throw 'Expected one diagnostic report.' }
+          $report = Get-Content $reports[0].FullName -Raw
+          if ($report -notmatch 'CreateFile_Win32Error: [23]\r?\n') { throw "Expected native missing-device error, got: $report" }
+          if ($report -match 'EMMC_Hz:') { throw 'Failed query must not report a clock value.' }
+          Get-Content $reports[0].FullName
+          $global:LASTEXITCODE = 0
+
       - name: Fetch pinned upstream source
         uses: actions/checkout@v4
         with:

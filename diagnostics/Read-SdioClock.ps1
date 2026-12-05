@@ -69,7 +69,11 @@ public static class RpiClockNative {
 }
 '@
     $handle = [RpiClockNative]::CreateFile('\\.\RPIQ', 0x80000000L, 3, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero)
-    if ($handle.IsInvalid) { throw (New-Object ComponentModel.Win32Exception([Runtime.InteropServices.Marshal]::GetLastWin32Error())) }
+    if ($handle.IsInvalid) {
+        $nativeError = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        $lines.Add("CreateFile_Win32Error: $nativeError")
+        throw (New-Object ComponentModel.Win32Exception($nativeError))
+    }
     $request = New-ClockRequest
     $response = New-Object byte[] 32
     [uint32]$returned = 0
