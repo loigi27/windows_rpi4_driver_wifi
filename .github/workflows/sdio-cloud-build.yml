@@ -62,6 +62,22 @@ jobs:
           Get-FileHash $driver -Algorithm SHA256 | Out-File logs/driver-sha256.txt
           'Experimental SDIO controller only. Not a WLAN driver. Not validated on Pi4. Upstream disables signing and Inf2Cat; not an installation-ready package.' | Out-File logs/STATUS.txt
 
+
+      - name: Record binary imports and headers
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual C++ tools installation not found.' }
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $dumpbin) { throw 'dumpbin was not found.' }
+          $driver = 'upstream/build/bcm2836/ARM64/Debug/Output/bcm2836sdhc.sys'
+          & $dumpbin.FullName /imports $driver | Out-File logs/driver-imports.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Import inspection failed.' }
+          & $dumpbin.FullName /headers $driver | Out-File logs/driver-headers.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Header inspection failed.' }
+          Get-AuthenticodeSignature $driver | Format-List Status,StatusMessage,SignerCertificate | Out-File logs/driver-signature.txt
+
       - name: Preserve build logs
         if: always()
         uses: actions/upload-artifact@v4
