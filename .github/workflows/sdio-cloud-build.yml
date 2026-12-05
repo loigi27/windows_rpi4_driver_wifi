@@ -24,6 +24,8 @@ jobs:
 
       - name: Locate MSBuild
         uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
 
       - name: Record available Windows driver tools
         shell: pwsh
@@ -40,7 +42,7 @@ jobs:
       - name: Build only BCM2847 SDIO miniport
         shell: pwsh
         run: |
-          msbuild upstream/build/bcm2836/buildbcm2836.sln /t:bcm2836sdhc /p:Platform=ARM64 /p:Configuration=Debug /m /nologo /bl:logs/sdio.binlog /fl '/flp:logfile=logs/sdio.log;verbosity=normal'
+          msbuild upstream/build/bcm2836/buildbcm2836.sln /t:bcm2836sdhc /p:Platform=ARM64 /p:PreferredToolArchitecture=x64 /p:Configuration=Debug /m /nologo /bl:logs/sdio.binlog /fl '/flp:logfile=logs/sdio.log;verbosity=normal'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $driver = 'upstream/build/bcm2836/ARM64/Debug/Output/bcm2836sdhc.sys'
           if (-not (Test-Path $driver)) { throw 'Build returned success but expected SYS is missing.' }
