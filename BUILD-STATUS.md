@@ -39,3 +39,5 @@ O patch `patches/0001-sdhci-clock-version.patch` corrige a comparação invertid
 `tests/test_clock.py` compila a rotina C extraída do código real, com leitura de registrador simulada. O teste falha no código original e passa com o patch: cobre versões 1/2/3 e posteriores, 400 kHz, 50 MHz, bypass e uma varredura de frequências representáveis. Exemplo: versões antigas devem selecionar /8 para base de 250 MHz e pedido de 50 MHz; o código original selecionava /6. A compilação Windows passa a depender desse teste em Linux.
 
 Isso não altera o clock-base fixo de 250 MHz nem valida o hardware do Pi 4. A rotina para versão 3.0 (valor de registrador 2) já seguia o ramo correto antes da correção; não há evidência de que este defeito explique a ausência do Wi-Fi do usuário.
+
+Validação do patch: [execução 47515566574](https://github.com/loigi27/windows_rpi4_driver_wifi/actions/runs/47515566574) concluída com sucesso: teste da rotina C em Linux e compilação/inspeção ARM64 no Windows. Sem teste no hardware. O hash registrado na inspeção anterior identifica o binário anterior ao patch.
