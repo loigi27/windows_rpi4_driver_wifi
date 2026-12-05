@@ -16,3 +16,18 @@ O código original documenta Pi 2/3 e usa clock-base fixo de 250 MHz. A compila�
 ## Critério de conclusão
 
 Somente considerar o objetivo concluído com pacote compilado, instalação validada no Raspberry Pi 4 e descoberta de redes e conexão Wi-Fi verificadas no hardware. Ferramentas de diagnóstico e o miniport SDIO isolado não satisfazem esse critério.
+
+## Inspeção do binário em 5 de dezembro de 2026
+
+A [execução 47515295419](https://github.com/loigi27/windows_rpi4_driver_wifi/actions/runs/47515295419) também passou, incluindo a nova etapa de inspeção com dumpbin. Os relatórios foram baixados e lidos.
+
+- PE32+, máquina ARM64 (`AA64`), subsistema Native.
+- SHA256 do SYS: `4AFA519D7CC67F700FD201E950C79433DA618E2EA6D6B6A5F116EF97AC99F5FE`.
+- `Get-AuthenticodeSignature`: `NotSigned`; diretório de certificados do PE vazio.
+- Imports estáticos:
+  - `ntoskrnl.exe`: IoWMIRegistrationControl, RtlInitUnicodeString, ZwQueryValueKey, MmGetSystemRoutineAddress, ZwClose, ZwOpenKey.
+  - `HAL.dll`: KeGetCurrentIrql.
+  - `sdport.sys`: SdPortWriteRegisterUlong, SdPortInitialize, SdPortWait, SdPortReadRegisterUlong, SdPortCompleteRequest.
+  - `WppRecorder.sys`: imp_WppRecorderConfigure, WppAutoLogTrace, imp_WppRecorderReplay, WppAutoLogStart, WppAutoLogStop.
+
+O inventário não comprova que os exports correspondentes existam no Windows ARM64 do usuário, nem cobre funções resolvidas dinamicamente por MmGetSystemRoutineAddress. Essa comparação e a validação em hardware continuam pendentes. Os relatórios ficam no artefato `sdio-build-logs`: driver-imports.txt, driver-headers.txt, driver-signature.txt e driver-sha256.txt.
